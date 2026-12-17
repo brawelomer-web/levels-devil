@@ -361,11 +361,21 @@ function startBossDeathEffect(boss, timestamp) {
 }
 
 function damageBoss(boss, timestamp) {
-    if (boss.health <= 0) return;
+    if (boss.health <= 0 || boss.phase === 'formOneDeath' || boss.phase === 'transforming') return;
 
     boss.health = Math.max(0, boss.health - 1);
+    if (boss.type === 'yeti' && boss.form === 1 && boss.health <= boss.formTwoAtHealth) {
+        boss.phase = 'formOneDeath';
+        boss.formOneDeathStartedAt = timestamp;
+        boss.timer = boss.formOneDeathDuration ?? 1000;
+        boss.wave = null;
+        return;
+    }
+
     boss.phase = 'stunned';
-    boss.timer = 900;
+    boss.timer = boss.form === 2
+        ? boss.formTwoStunDuration ?? boss.stunDuration ?? 900
+        : boss.stunDuration ?? 900;
     boss.wave = null;
 
     if (boss.health === 0) {
@@ -403,37 +413,79 @@ function updateBoss(boss, timestamp) {
         boss.timer -= elapsed;
         if (boss.timer <= 0) {
             boss.phase = 'windup';
-            boss.timer = 600;
+            boss.timer = boss.form === 2
+                ? boss.formTwoWindupDuration ?? boss.windupDuration ?? 600
+                : boss.windupDuration ?? 600;
         }
     } else if (boss.phase === 'windup') {
         boss.timer -= elapsed;
         if (boss.timer <= 0) {
             boss.phase = 'wave';
-            boss.wave = { x: boss.x - 4, y: 322, w: 42, h: 28 };
+            const secondForm = boss.type === 'yeti' && boss.form === 2;
+            boss.wave = {
+                x: boss.x - 4,
+                y: secondForm ? 318 : 322,
+                w: secondForm ? 52 : 42,
+                h: secondForm ? 36 : 28
+            };
         }
     } else if (boss.phase === 'wave') {
-        boss.wave.x -= 390 * elapsed / 1000;
+        const secondForm = boss.type === 'yeti' && boss.form === 2;
+        const waveSpeed = secondForm
+            ? boss.formTwoWaveSpeed ?? boss.waveSpeed ?? 390
+            : boss.waveSpeed ?? 390;
+        boss.wave.x -= waveSpeed * elapsed / 1000;
         if (checkCollision(player, boss.wave)) return true;
         if (boss.wave.x + boss.wave.w < 0) {
             boss.wave = null;
             boss.phase = 'recover';
-            boss.timer = 1200;
+            boss.timer = secondForm
+                ? boss.formTwoRecoveryDuration ?? boss.recoveryDuration ?? 1200
+                : boss.recoveryDuration ?? 1200;
         }
     } else if (boss.phase === 'recover') {
         boss.timer -= elapsed;
         if (boss.timer <= 0) {
             boss.phase = 'idle';
-            boss.timer = 800;
+            boss.timer = boss.form === 2
+                ? boss.formTwoIdleDuration ?? boss.idleDuration ?? 800
+                : boss.idleDuration ?? 800;
+        }
+    } else if (boss.phase === 'transforming') {
+        boss.timer -= elapsed;
+        if (boss.timer <= 0) {
+            boss.phase = 'idle';
+            boss.timer = boss.formTwoIdleDuration ?? boss.idleDuration ?? 800;
+        }
+    } else if (boss.phase === 'formOneDeath') {
+        boss.timer -= elapsed;
+        if (boss.timer <= 0) {
+            const nextWidth = boss.formTwoWidth ?? boss.w * 1.25;
+            const nextHeight = boss.formTwoHeight ?? boss.h * 1.25;
+            boss.x -= (nextWidth - boss.w) / 2;
+            boss.y -= nextHeight - boss.h;
+            boss.w = nextWidth;
+            boss.h = nextHeight;
+            boss.form = 2;
+            boss.phase = 'transforming';
+            boss.timer = boss.formTransitionDuration ?? 1400;
         }
     } else if (boss.phase === 'stunned') {
         boss.timer -= elapsed;
         if (boss.timer <= 0 && boss.health > 0) {
             boss.phase = 'idle';
-            boss.timer = 800;
+            boss.timer = boss.form === 2
+                ? boss.formTwoIdleDuration ?? boss.idleDuration ?? 800
+                : boss.idleDuration ?? 800;
         }
     }
 
-    if (boss.health <= 0 || !checkCollision(player, boss)) return false;
+    if (
+        boss.phase === 'formOneDeath' ||
+        boss.phase === 'transforming' ||
+        boss.health <= 0 ||
+        !checkCollision(player, boss)
+    ) return false;
 
     const landingOnTop = player.vy > 0 && player.y + player.h <= boss.y + 22;
     if (boss.phase === 'recover' && landingOnTop) {
@@ -878,8 +930,9 @@ function drawBossDeathEffect(timestamp) {
 function drawYetiBoss(boss, furColor) {
     const { x, y, w, h } = boss;
     const centerX = x + w / 2;
+    const secondForm = boss.form === 2;
 
-    ctx.fillStyle = '#7998a8';
+    ctx.fillStyle = secondForm ? '#537e9a' : '#7998a8';
     ctx.beginPath();
     ctx.ellipse(x + w * 0.28, y + h * 0.91, w * 0.23, h * 0.1, 0, 0, Math.PI * 2);
     ctx.ellipse(x + w * 0.72, y + h * 0.91, w * 0.23, h * 0.1, 0, 0, Math.PI * 2);
@@ -887,55 +940,124 @@ function drawYetiBoss(boss, furColor) {
 
     ctx.fillStyle = furColor;
     ctx.beginPath();
-    ctx.ellipse(x + w * 0.14, y + h * 0.59, w * 0.2, h * 0.27, -0.18, 0, Math.PI * 2);
-    ctx.ellipse(x + w * 0.86, y + h * 0.59, w * 0.2, h * 0.27, 0.18, 0, Math.PI * 2);
-    ctx.ellipse(centerX, y + h * 0.64, w * 0.38, h * 0.36, 0, 0, Math.PI * 2);
-    ctx.ellipse(centerX, y + h * 0.3, w * 0.34, h * 0.31, 0, 0, Math.PI * 2);
+    if (secondForm) {
+        ctx.moveTo(x + w * 0.18, y + h * 0.88);
+        ctx.lineTo(x + w * 0.12, y + h * 0.58);
+        ctx.lineTo(x + w * 0.03, y + h * 0.43);
+        ctx.lineTo(x + w * 0.2, y + h * 0.35);
+        ctx.lineTo(x + w * 0.25, y + h * 0.19);
+        ctx.lineTo(x + w * 0.39, y + h * 0.27);
+        ctx.lineTo(centerX, y + h * 0.02);
+        ctx.lineTo(x + w * 0.61, y + h * 0.27);
+        ctx.lineTo(x + w * 0.75, y + h * 0.19);
+        ctx.lineTo(x + w * 0.8, y + h * 0.35);
+        ctx.lineTo(x + w * 0.97, y + h * 0.43);
+        ctx.lineTo(x + w * 0.88, y + h * 0.58);
+        ctx.lineTo(x + w * 0.82, y + h * 0.88);
+        ctx.closePath();
+    } else {
+        ctx.ellipse(x + w * 0.14, y + h * 0.59, w * 0.2, h * 0.27, -0.18, 0, Math.PI * 2);
+        ctx.ellipse(x + w * 0.86, y + h * 0.59, w * 0.2, h * 0.27, 0.18, 0, Math.PI * 2);
+        ctx.ellipse(centerX, y + h * 0.64, w * 0.38, h * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(centerX, y + h * 0.3, w * 0.34, h * 0.31, 0, 0, Math.PI * 2);
+    }
     ctx.fill();
 
-    ctx.beginPath();
-    ctx.ellipse(x + w * 0.18, y + h * 0.32, w * 0.12, h * 0.14, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + w * 0.82, y + h * 0.32, w * 0.12, h * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    for (let tuft = 0; tuft < 5; tuft++) {
-        const tuftX = x + w * (0.25 + tuft * 0.125);
+    if (secondForm) {
+        ctx.fillStyle = '#2c7296';
+        ctx.strokeStyle = '#a8f0ff';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(tuftX - 7, y + h * 0.18);
-        ctx.lineTo(tuftX, y + h * 0.03);
-        ctx.lineTo(tuftX + 8, y + h * 0.2);
+        ctx.moveTo(x + w * 0.24, y + h * 0.52);
+        ctx.lineTo(x + w * 0.5, y + h * 0.44);
+        ctx.lineTo(x + w * 0.76, y + h * 0.52);
+        ctx.lineTo(x + w * 0.7, y + h * 0.78);
+        ctx.lineTo(x + w * 0.5, y + h * 0.86);
+        ctx.lineTo(x + w * 0.3, y + h * 0.78);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#75dfff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.36, y + h * 0.59);
+        ctx.lineTo(x + w * 0.64, y + h * 0.59);
+        ctx.moveTo(x + w * 0.33, y + h * 0.69);
+        ctx.lineTo(x + w * 0.67, y + h * 0.69);
+        ctx.stroke();
+
+        ctx.fillStyle = '#dffaff';
+        ctx.strokeStyle = '#319bc5';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.14, y + h * 0.52);
+        ctx.lineTo(x + w * 0.03, y + h * 0.34);
+        ctx.lineTo(x + w * 0.24, y + h * 0.43);
+        ctx.closePath();
+        ctx.moveTo(x + w * 0.86, y + h * 0.52);
+        ctx.lineTo(x + w * 0.97, y + h * 0.34);
+        ctx.lineTo(x + w * 0.76, y + h * 0.43);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        ctx.beginPath();
+        ctx.ellipse(x + w * 0.18, y + h * 0.32, w * 0.12, h * 0.14, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + w * 0.82, y + h * 0.32, w * 0.12, h * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let tuft = 0; tuft < 5; tuft++) {
+            const tuftX = x + w * (0.25 + tuft * 0.125);
+            ctx.beginPath();
+            ctx.moveTo(tuftX - 7, y + h * 0.18);
+            ctx.lineTo(tuftX, y + h * 0.03);
+            ctx.lineTo(tuftX + 8, y + h * 0.2);
+            ctx.closePath();
+            ctx.fill();
+        }
     }
 
-    ctx.fillStyle = '#c9e2ed';
+    ctx.fillStyle = secondForm ? '#99d8ed' : '#c9e2ed';
     ctx.beginPath();
-    ctx.ellipse(centerX, y + h * 0.45, w * 0.21, h * 0.13, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+        centerX,
+        y + h * 0.45,
+        w * (secondForm ? 0.18 : 0.21),
+        h * (secondForm ? 0.1 : 0.13),
+        0,
+        0,
+        Math.PI * 2
+    );
     ctx.fill();
 
-    ctx.fillStyle = '#27475a';
+    ctx.fillStyle = secondForm ? '#ffdb69' : '#27475a';
+    if (secondForm) {
+        ctx.shadowColor = '#ff923f';
+        ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
-    ctx.ellipse(x + w * 0.39, y + h * 0.29, w * 0.035, h * 0.055, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + w * 0.61, y + h * 0.29, w * 0.035, h * 0.055, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w * 0.39, y + h * 0.29, w * 0.045, h * 0.055, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w * 0.61, y + h * 0.29, w * 0.045, h * 0.055, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = secondForm ? '#153a52' : '#ffffff';
     ctx.beginPath();
     ctx.arc(x + w * 0.4, y + h * 0.275, 2, 0, Math.PI * 2);
     ctx.arc(x + w * 0.62, y + h * 0.275, 2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
 
-    ctx.fillStyle = '#47768b';
+    ctx.fillStyle = secondForm ? '#1e5675' : '#47768b';
     ctx.beginPath();
     ctx.ellipse(centerX, y + h * 0.42, w * 0.075, h * 0.055, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#42677a';
+    ctx.strokeStyle = secondForm ? '#163d57' : '#42677a';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(x + w * 0.43, y + h * 0.51);
     ctx.quadraticCurveTo(centerX, y + h * 0.56, x + w * 0.57, y + h * 0.51);
     ctx.stroke();
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = secondForm ? '#dffaff' : '#ffffff';
     ctx.beginPath();
     ctx.moveTo(x + w * 0.43, y + h * 0.5);
     ctx.lineTo(x + w * 0.47, y + h * 0.5);
@@ -956,23 +1078,75 @@ function drawBoss(boss, timestamp) {
     const deathProgress = boss.health <= 0 && bossDeathEffect
         ? Math.min((timestamp - bossDeathEffect.startedAt) / bossDeathEffect.duration, 1)
         : boss.health <= 0 ? 1 : 0;
+    const firstFormDeathProgress = boss.phase === 'formOneDeath'
+        ? Math.min((timestamp - boss.formOneDeathStartedAt) / (boss.formOneDeathDuration ?? 1000), 1)
+        : 0;
     const yeti = boss.type === 'yeti';
+    const secondForm = yeti && boss.form === 2;
     const bodyColor = yeti
         ? boss.health <= 0 ? '#8b9eaa'
-            : boss.phase === 'stunned' ? '#c3a9ed'
-                : vulnerable ? '#a6f0d7' : boss.phase === 'windup' ? '#b6e8f7' : '#f0f9ff'
+            : boss.phase === 'transforming' ? '#f5ffff'
+                : boss.phase === 'stunned' ? '#c3a9ed'
+                    : vulnerable ? '#a6f0d7'
+                        : boss.phase === 'windup' ? secondForm ? '#72e0ff' : '#b6e8f7'
+                            : secondForm ? '#4f91b2' : '#f0f9ff'
         : boss.health <= 0 ? '#59605e'
             : boss.phase === 'stunned' ? '#d38ce6'
                 : vulnerable ? '#84c987' : boss.phase === 'windup' ? '#e5a13b' : '#a83232';
 
-    if (boss.wave && boss.type === 'yeti') {
-        ctx.fillStyle = '#e8fbff';
-        ctx.strokeStyle = '#68bde0';
-        ctx.lineWidth = 3;
+    if (secondForm) {
+        ctx.save();
+        ctx.globalAlpha = boss.phase === 'transforming'
+            ? 0.52 + Math.sin(timestamp / 55) * 0.28
+            : 0.25 + Math.sin(timestamp / 180) * 0.08;
+        ctx.strokeStyle = '#7ce8ff';
+        ctx.lineWidth = boss.phase === 'transforming' ? 5 : 3;
+        ctx.shadowColor = '#66ddff';
+        ctx.shadowBlur = boss.phase === 'transforming' ? 22 : 12;
         ctx.beginPath();
-        ctx.arc(boss.wave.x + boss.wave.w / 2, boss.wave.y + boss.wave.h / 2, 15, 0, Math.PI * 2);
+        ctx.ellipse(
+            boss.x + boss.w / 2,
+            boss.y + boss.h / 2,
+            boss.w * 0.57,
+            boss.h * 0.58,
+            0,
+            0,
+            Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (boss.wave && boss.type === 'yeti') {
+        ctx.fillStyle = secondForm ? '#85dfff' : '#e8fbff';
+        ctx.strokeStyle = secondForm ? '#2b8fc1' : '#68bde0';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = secondForm ? '#63dfff' : 'transparent';
+        ctx.shadowBlur = secondForm ? 12 : 0;
+        ctx.beginPath();
+        ctx.arc(
+            boss.wave.x + boss.wave.w / 2,
+            boss.wave.y + boss.wave.h / 2,
+            secondForm ? 18 : 15,
+            0,
+            Math.PI * 2
+        );
         ctx.fill();
         ctx.stroke();
+        ctx.shadowBlur = 0;
+        if (secondForm) {
+            ctx.fillStyle = '#d9faff';
+            ctx.beginPath();
+            ctx.moveTo(boss.wave.x + 7, boss.wave.y + 9);
+            ctx.lineTo(boss.wave.x - 3, boss.wave.y + 3);
+            ctx.lineTo(boss.wave.x + 5, boss.wave.y + 17);
+            ctx.closePath();
+            ctx.moveTo(boss.wave.x + boss.wave.w - 8, boss.wave.y + 24);
+            ctx.lineTo(boss.wave.x + boss.wave.w + 3, boss.wave.y + 30);
+            ctx.lineTo(boss.wave.x + boss.wave.w - 7, boss.wave.y + 13);
+            ctx.closePath();
+            ctx.fill();
+        }
         ctx.fillStyle = '#a8e7f7';
         ctx.beginPath();
         ctx.arc(boss.wave.x + 14, boss.wave.y + 9, 3, 0, Math.PI * 2);
@@ -997,8 +1171,17 @@ function drawBoss(boss, timestamp) {
         ctx.translate(0, deathProgress * 32);
         ctx.rotate(deathProgress * 1.25);
         ctx.scale(1 - deathProgress * 0.35, 1 - deathProgress * 0.75);
+    } else if (boss.phase === 'formOneDeath') {
+        ctx.globalAlpha = Math.max(0, 1 - firstFormDeathProgress);
+        ctx.translate(0, firstFormDeathProgress * 28);
+        ctx.rotate(firstFormDeathProgress * 0.9);
+        ctx.scale(1 - firstFormDeathProgress * 0.3, 1 - firstFormDeathProgress * 0.6);
     } else {
-        ctx.scale(pulse, pulse);
+        const growthProgress = boss.phase === 'transforming'
+            ? 1 - boss.timer / (boss.formTransitionDuration ?? 1400)
+            : 1;
+        const growthScale = 0.62 + Math.max(0, Math.min(growthProgress, 1)) * 0.38;
+        ctx.scale(pulse * growthScale, pulse * growthScale);
     }
     ctx.translate(-(boss.x + boss.w / 2), -(boss.y + boss.h));
 
@@ -1030,8 +1213,8 @@ function drawBoss(boss, timestamp) {
     ctx.restore();
 
     if (boss.health > 0) {
-        const segmentWidth = 28;
-        const segmentGap = 4;
+        const segmentWidth = boss.maxHealth > 6 ? 18 : 28;
+        const segmentGap = boss.maxHealth > 6 ? 3 : 4;
         const barWidth = boss.maxHealth * (segmentWidth + segmentGap) - segmentGap;
         const barX = boss.x + (boss.w - barWidth) / 2;
         const barY = boss.y - 20;
@@ -1046,7 +1229,7 @@ function drawBoss(boss, timestamp) {
     }
 
     if (boss.phase === 'windup') {
-        ctx.fillStyle = yeti ? '#d9f8ff' : '#ffe58a';
+        ctx.fillStyle = yeti ? secondForm ? '#7ce8ff' : '#d9f8ff' : '#ffe58a';
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('!', boss.x + boss.w / 2, boss.y - 27);

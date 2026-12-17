@@ -97,24 +97,47 @@ export const levels = [
     },
     {
         spawn: { x: 35, y: 315 },
+        door: { x: 748, y: 269, w: 36, h: 46 },
+        platforms: [
+            { x: 0, y: 350, w: 100, h: 100 },
+            { x: 135, y: 300, w: 70, h: 20, trap: 'fall', triggerX: 225, triggered: false, fallSpeed: 6 },
+            { x: 235, y: 245, w: 68, h: 20 },
+            { x: 335, y: 295, w: 70, h: 20, trap: 'fall', triggerX: 425, triggered: false, fallSpeed: 7 },
+            { x: 435, y: 235, w: 68, h: 20 },
+            { x: 535, y: 285, w: 70, h: 20, trap: 'fall', triggerX: 625, triggered: false, fallSpeed: 7 },
+            { x: 635, y: 315, w: 165, h: 135 }
+        ],
+        spikes: [
+            { x: 310, y: 220, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 300, triggered: false },
+            { x: 510, y: 210, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 500, triggered: false },
+            { x: 700, y: 315, w: 30, h: 25, targetY: 290, trap: 'popup', triggerX: 675, triggered: false }
+        ]
+    },
+    {
+        spawn: { x: 35, y: 315 },
         door: { x: 750, y: 304, w: 36, h: 46 },
         boss: {
             x: 670,
             y: 294,
             w: 100,
             h: 56,
-            health: 5,
-            maxHealth: 5,
+            health: 7,
+            maxHealth: 7,
+            idleDuration: 650,
+            windupDuration: 480,
+            waveSpeed: 480,
+            recoveryDuration: 950,
+            stunDuration: 650,
             phase: 'idle',
-            timer: 1100,
+            timer: 900,
             wave: null
         },
         platforms: [
             { x: 0, y: 350, w: 125, h: 100 },
-            { x: 170, y: 305, w: 78, h: 20, trap: 'fall', triggerX: 150, triggered: false, fallSpeed: 6 },
-            { x: 290, y: 250, w: 76, h: 20, trap: 'fall', triggerX: 275, triggered: false, fallSpeed: 7 },
+            { x: 170, y: 305, w: 78, h: 20, trap: 'fall', triggerX: 270, triggered: false, fallSpeed: 6 },
+            { x: 290, y: 250, w: 76, h: 20, trap: 'fall', triggerX: 390, triggered: false, fallSpeed: 7 },
             { x: 410, y: 295, w: 78, h: 20 },
-            { x: 530, y: 330, w: 75, h: 20, trap: 'fall', triggerX: 510, triggered: false, fallSpeed: 7 },
+            { x: 530, y: 330, w: 75, h: 20, trap: 'fall', triggerX: 630, triggered: false, fallSpeed: 7 },
             { x: 625, y: 350, w: 175, h: 100 }
         ],
         spikes: [
@@ -223,6 +246,22 @@ export const levels = [
     {
         world: 'ice',
         spawn: { x: 35, y: 315 },
+        door: { x: 748, y: 304, w: 36, h: 46 },
+        platforms: [
+            { x: 0, y: 350, w: 150, h: 100 },
+            { x: 195, y: 310, w: 95, h: 20, trap: 'fall', triggerX: 310, triggered: false, fallSpeed: 5 },
+            { x: 340, y: 275, w: 100, h: 20 },
+            { x: 485, y: 310, w: 95, h: 20 },
+            { x: 630, y: 350, w: 170, h: 100 }
+        ],
+        spikes: [
+            { x: 450, y: 250, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 440, triggered: false },
+            { x: 700, y: 350, w: 30, h: 25, targetY: 325, trap: 'popup', triggerX: 675, triggered: false }
+        ]
+    },
+    {
+        world: 'ice',
+        spawn: { x: 35, y: 315 },
         door: { x: 750, y: 304, w: 36, h: 46 },
         boss: {
             type: 'yeti',
@@ -230,25 +269,38 @@ export const levels = [
             y: 262,
             w: 112,
             h: 88,
-            health: 6,
-            maxHealth: 6,
+            health: 8,
+            maxHealth: 8,
+            form: 1,
+            formTwoAtHealth: 4,
+            formOneDeathDuration: 1000,
+            formTransitionDuration: 1400,
+            formTwoWidth: 140,
+            formTwoHeight: 108,
+            formTwoWindupDuration: 320,
+            formTwoWaveSpeed: 680,
+            formTwoRecoveryDuration: 650,
+            formTwoIdleDuration: 450,
+            formTwoStunDuration: 650,
+            idleDuration: 600,
+            windupDuration: 420,
+            waveSpeed: 520,
+            recoveryDuration: 850,
+            stunDuration: 600,
             phase: 'idle',
-            timer: 1400,
+            timer: 1100,
             wave: null
         },
         platforms: [
-            { x: 0, y: 350, w: 100, h: 100 },
-            { x: 135, y: 310, w: 70, h: 20, trap: 'fall', triggerX: 120, triggered: false, fallSpeed: 7 },
-            { x: 240, y: 255, w: 68, h: 20 },
-            { x: 345, y: 295, w: 70, h: 20, trap: 'fall', triggerX: 330, triggered: false, fallSpeed: 7 },
-            { x: 455, y: 235, w: 68, h: 20 },
-            { x: 560, y: 290, w: 70, h: 20, trap: 'fall', triggerX: 545, triggered: false, fallSpeed: 7 },
-            { x: 650, y: 350, w: 150, h: 100 }
+            { x: 0, y: 350, w: 125, h: 100 },
+            { x: 170, y: 315, w: 100, h: 20 },
+            { x: 315, y: 280, w: 100, h: 20, trap: 'fall', triggerX: 435, triggered: false, fallSpeed: 5 },
+            { x: 460, y: 305, w: 100, h: 20 },
+            { x: 590, y: 350, w: 210, h: 100 }
         ],
         spikes: [
-            { x: 260, y: 230, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 240, triggered: false },
-            { x: 475, y: 210, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 455, triggered: false },
-            { x: 670, y: 350, w: 30, h: 25, targetY: 325, trap: 'popup', triggerX: 650, triggered: false }
+            { x: 430, y: 255, w: 30, h: 25, upsideDown: true, trap: 'drop', triggerX: 420, triggered: false },
+            { x: 615, y: 350, w: 30, h: 25, targetY: 325, trap: 'popup', triggerX: 595, triggered: false }
         ]
     }
 ];
