@@ -26,7 +26,7 @@ const TAG_JUMP_FORCE = JUMP_FORCE * TAG_SCALE_Y;
 const TAG_BOUNCE_FORCE = -15 * TAG_SCALE_Y;
 const TAG_POWER_DURATION = 7000;
 const TAG_POWER_RESPAWN = 9000;
-const ADMIN_PIN = 'SKIP11';
+const ADMIN_PIN_HASH = 'ba9fd8e78661767d5a4e24b6f1c1b952bb09f7807da0671051d8d56f9dea7991';
 let brickPattern = null;
 let gameFinished = false;
 let doorTransition = null;
@@ -1706,11 +1706,23 @@ function toggleAdminPanel() {
     if (isOpen) document.getElementById('adminPin').focus();
 }
 
-function unlockAdmin() {
+async function hashAdminPin(value) {
+    const bytes = new TextEncoder().encode(value.trim().toUpperCase());
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function unlockAdmin() {
     const pinInput = document.getElementById('adminPin');
     const message = document.getElementById('adminMessage');
 
-    if (pinInput.value.trim().toUpperCase() !== ADMIN_PIN) {
+    if (!crypto.subtle) {
+        message.textContent = 'האימות אינו נתמך בדפדפן זה';
+        return;
+    }
+
+    const pinHash = await hashAdminPin(pinInput.value);
+    if (pinHash !== ADMIN_PIN_HASH) {
         message.textContent = 'קוד מנהל שגוי';
         pinInput.select();
         return;
